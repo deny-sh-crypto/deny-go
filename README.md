@@ -121,3 +121,32 @@ Apache License 2.0. See [LICENSE](LICENSE). Free for commercial and proprietary 
 ## Reporting vulnerabilities
 
 Found a bug in the crypto or the SDK? Email security@deny.sh (PGP fingerprint and disclosure policy at [deny.sh/disclosure](https://deny.sh/disclosure)). Please give us a reasonable window before public disclosure.
+
+## Honey Mode records
+
+Honey Mode v2 records store a version alongside their type and band. Keep all three when saving or transferring a v2 record. Records without a version use v1; version-aware writers create v2 records. Use version 2.4.0 or later for v2 records; earlier versions do not produce v2 fakes.
+
+Login tokens (`jwt-token`), Postgres addresses (`postgres-uri`), MongoDB addresses (`mongodb-uri`), MySQL addresses (`mysql-uri`), Redis addresses (`redis-uri`), GitHub OAuth tokens (`github-oauth-token`), GitHub user tokens (`github-user-token`) and Google service-account files (`gcp-service-account-key`) require the version-aware decrypt call shown below. Realism is limited to structure; card and bank numbers in fakes are made up and are not checked against any real account. Honey Mode does not accept login tokens longer than 1,020 bytes or database addresses longer than 252 bytes.
+
+Honey Mode v2 supports 71 of 73 known types; v1 retains 63 eligible types. MySQL addresses (`mysql-uri`, `mysql://`) and Redis addresses (`redis-uri`, `redis://` or `rediss://`) are v2-only for short and medium records (bands 64 and 256), like Postgres and MongoDB addresses. MySQL X Protocol (`mysqlx://`) is not covered. GitHub OAuth tokens (`github-oauth-token`, `gho_`) and user tokens (`github-user-token`, `ghu_`) are v2-only, 40-character tokens with GitHub's published check code, supported at band 64. Google service-account files (`gcp-service-account-key`) are v2-only at band 4096; their fakes contain a freshly derived 2048-bit RSA private key in PKCS#8 that standard key loaders accept. The key is derived locally; it is not a key Google issued.
+
+Unlocking a Google service-account record in Honey Mode derives an RSA key each time, so it takes longer than other types.
+
+Usage inside your existing application:
+
+```go
+record, err := denysh.EncryptHoneyVersion(
+    "postgresql://" + "app:example@localhost/app",
+    "example-one", "example-two", "postgres-uri",
+)
+if err != nil { panic(err) }
+metadata := struct { Type string; Band int; Version string }{
+    record.HoneyType, record.Band, record.HoneyVersion,
+}
+result, err := denysh.DecryptHoneyVersion(
+    record.Ciphertext, record.RealCtrl, "example-one", "example-two",
+    metadata.Type, metadata.Band, metadata.Version,
+)
+if err != nil { panic(err) }
+_ = result
+```

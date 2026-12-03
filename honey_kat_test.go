@@ -37,6 +37,7 @@ type honeyKAT struct {
 		Sequence []int  `json:"sequence"`
 	} `json:"sourcedInt"`
 	GenerateHoneyDecoy []struct {
+		Band           int    `json:"band"`
 		TypeTag        string `json:"typeTag"`
 		DecryptBytes   string `json:"decryptBytes"`
 		Salt           string `json:"salt"`
@@ -56,13 +57,14 @@ type honeyKAT struct {
 func loadHoneyKAT(t *testing.T) honeyKAT {
 	t.Helper()
 	// The vendored copy sits next to the package as a gzip+base64 blob
-	// (honey-kat.json.gz.b64) so the standalone deny-go mirror builds without
+	// (honey-kat-v1.json.gz.b64) so the standalone deny-go mirror builds without
 	// tripping GitHub secret-scanning on the fake key vectors inside the KAT.
 	// In-repo we fall back to the monorepo plaintext canonical. The decoded
-	// bytes are byte-identical to the canonical (synced on release).
+	// bytes are byte-identical to the frozen v1 canonical. Never regenerate
+	// this fixture when producing v2 vectors.
 	data, err := loadVendoredKAT()
 	if err != nil {
-		data, err = os.ReadFile("../server/decoy-engine/kat/honey-kat.json")
+		data, err = os.ReadFile("../server/decoy-engine/kat/honey-kat-v1.json")
 	}
 	if err != nil {
 		t.Fatalf("read honey KAT: %v", err)
@@ -78,7 +80,7 @@ func loadHoneyKAT(t *testing.T) honeyKAT {
 // the decoded plaintext JSON. The blob form keeps GitHub secret-scanning from
 // matching the synthetic key vectors when the standalone mirror is pushed.
 func loadVendoredKAT() ([]byte, error) {
-	enc, err := os.ReadFile("honey-kat.json.gz.b64")
+	enc, err := os.ReadFile("honey-kat-v1.json.gz.b64")
 	if err != nil {
 		return nil, err
 	}

@@ -59,6 +59,8 @@ var einPrefixes = []string{
 var defaultHoneyLengths = map[string]int{
 	"stripe-test-key":      32,
 	"stripe-live-key":      107,
+	"github-oauth-token":   40,
+	"github-user-token":    40,
 	"github-pat-classic":   40,
 	"github-pat-fine":      93,
 	"openai-key":           51,
@@ -72,6 +74,8 @@ var defaultHoneyLengths = map[string]int{
 	"private-key-pem":      1700,
 	"postgres-uri":         80,
 	"mongodb-uri":          90,
+	"mysql-uri":            80,
+	"redis-uri":            80,
 	"slack-bot-token":      57,
 	"slack-user-token":     65,
 	"discord-bot-token":    72,
@@ -128,72 +132,77 @@ var defaultHoneyLengths = map[string]int{
 }
 
 var honeyV1Types = map[string]struct{}{
-	"stripe-test-key":      {},
-	"stripe-live-key":      {},
-	"github-pat-classic":   {},
-	"github-pat-fine":      {},
-	"openai-key":           {},
-	"anthropic-key":        {},
-	"resend-key":           {},
-	"aws-access-key":       {},
-	"bip39-phrase":         {},
-	"jwt-token":            {},
-	"iban":                 {},
-	"credit-card":          {},
-	"private-key-pem":      {},
-	"postgres-uri":         {},
-	"mongodb-uri":          {},
-	"slack-bot-token":      {},
-	"slack-user-token":     {},
-	"discord-bot-token":    {},
-	"digitalocean-pat":     {},
-	"gcp-api-key":          {},
-	"azure-client-secret":  {},
-	"azure-storage-key":    {},
-	"twilio-auth-token":    {},
-	"sendgrid-key":         {},
-	"huggingface-token":    {},
-	"npm-publish-token":    {},
-	"pypi-token":           {},
-	"gitlab-pat":           {},
-	"mailgun-api-key":      {},
-	"linear-api-key":       {},
-	"notion-token":         {},
-	"shopify-token":        {},
-	"square-token":         {},
-	"cloudflare-api-token": {},
-	"ethereum-private-key": {},
-	"bitcoin-wif":          {},
-	"solana-private-key":   {},
-	"uk-nhs-number":        {},
-	"us-ssn":               {},
-	"uk-ni-number":         {},
-	"us-npi":               {},
-	"us-dea-number":        {},
-	"us-medicare-mbi":      {},
-	"us-ndc":               {},
-	"lei":                  {},
-	"isin":                 {},
-	"cusip":                {},
-	"us-ein":               {},
-	"duns":                 {},
-	"us-routing-number":    {},
-	"us-bank-account":      {},
-	"bic-swift":            {},
-	"us-itin":              {},
-	"passport-mrz":         {},
-	"us-passport":          {},
-	"uscis-number":         {},
-	"aadhaar":              {},
-	"eidas-id":             {},
-	"email-address":        {},
-	"ipv4-address":         {},
-	"ipv6-address":         {},
-	"mac-address":          {},
-	"imei":                 {},
-	"vin":                  {},
-	"uuid":                 {},
-	"phone-e164":           {},
+	"gcp-service-account-key": {},
+	"stripe-test-key":         {},
+	"stripe-live-key":         {},
+	"github-oauth-token":      {},
+	"github-user-token":       {},
+	"github-pat-classic":      {},
+	"github-pat-fine":         {},
+	"openai-key":              {},
+	"anthropic-key":           {},
+	"resend-key":              {},
+	"aws-access-key":          {},
+	"bip39-phrase":            {},
+	"jwt-token":               {},
+	"iban":                    {},
+	"credit-card":             {},
+	"private-key-pem":         {},
+	"postgres-uri":            {},
+	"mongodb-uri":             {},
+	"mysql-uri":               {},
+	"redis-uri":               {},
+	"slack-bot-token":         {},
+	"slack-user-token":        {},
+	"discord-bot-token":       {},
+	"digitalocean-pat":        {},
+	"gcp-api-key":             {},
+	"azure-client-secret":     {},
+	"azure-storage-key":       {},
+	"twilio-auth-token":       {},
+	"sendgrid-key":            {},
+	"huggingface-token":       {},
+	"npm-publish-token":       {},
+	"pypi-token":              {},
+	"gitlab-pat":              {},
+	"mailgun-api-key":         {},
+	"linear-api-key":          {},
+	"notion-token":            {},
+	"shopify-token":           {},
+	"square-token":            {},
+	"cloudflare-api-token":    {},
+	"ethereum-private-key":    {},
+	"bitcoin-wif":             {},
+	"solana-private-key":      {},
+	"uk-nhs-number":           {},
+	"us-ssn":                  {},
+	"uk-ni-number":            {},
+	"us-npi":                  {},
+	"us-dea-number":           {},
+	"us-medicare-mbi":         {},
+	"us-ndc":                  {},
+	"lei":                     {},
+	"isin":                    {},
+	"cusip":                   {},
+	"us-ein":                  {},
+	"duns":                    {},
+	"us-routing-number":       {},
+	"us-bank-account":         {},
+	"bic-swift":               {},
+	"us-itin":                 {},
+	"passport-mrz":            {},
+	"us-passport":             {},
+	"uscis-number":            {},
+	"aadhaar":                 {},
+	"eidas-id":                {},
+	"email-address":           {},
+	"ipv4-address":            {},
+	"ipv6-address":            {},
+	"mac-address":             {},
+	"imei":                    {},
+	"vin":                     {},
+	"uuid":                    {},
+	"phone-e164":              {},
 }
 
 // EncryptHoneyResult is the high-level Honey Mode encrypt output.
@@ -221,16 +230,14 @@ type decryptHoneyInternalResult struct {
 	Branch string
 }
 
-// IsHoneyEligible returns whether a type can be Honey Mode backed.
-//
-// Excludes the unstructured fallback types (generic / freeform-secret) and the
-// post-v1 structured types whose cross-SDK byte parity is not yet proven
-// (jwt/uri generators build JSON / multi-branch connection strings).
-// HONEY-MODE-SPEC marks the post-v1 set "stub to throw" until a byte-exact port
-// lands. Must match the TS HONEY_INELIGIBLE set exactly.
+// IsHoneyEligible reports frozen v1 eligibility. Use IsHoneyEligibleVersion
+// when interpreting versioned metadata; new encryptions always use v2.
 func IsHoneyEligible(typ string) bool {
+	if _, ok := honeyV1Types[typ]; !ok {
+		return false
+	}
 	switch typ {
-	case "generic", "freeform-secret", "jwt-token", "postgres-uri", "mongodb-uri", "gcp-service-account-key":
+	case "github-oauth-token", "github-user-token", "generic", "freeform-secret", "jwt-token", "postgres-uri", "mongodb-uri", "mysql-uri", "redis-uri", "gcp-service-account-key":
 		return false
 	default:
 		return true
@@ -239,8 +246,12 @@ func IsHoneyEligible(typ string) bool {
 
 // DeriveHoneySeed derives the deterministic Honey Mode seed.
 func DeriveHoneySeed(decryptBytes, salt []byte, typeTag string) [32]byte {
+	return deriveHoneySeedVersion(decryptBytes, salt, typeTag, HoneyV1)
+}
+
+func deriveHoneySeedVersion(decryptBytes, salt []byte, typeTag, version string) [32]byte {
 	h := sha256.New()
-	h.Write([]byte(honeyDomain))
+	h.Write([]byte(version))
 	h.Write([]byte{0})
 	h.Write(decryptBytes)
 	h.Write([]byte{0})
@@ -1706,7 +1717,7 @@ func GenerateHoneyDecoy(typ string, decryptBytes, salt []byte, realLengthHint in
 
 // EncryptHoney encrypts a single structured secret with Honey Mode enabled.
 func EncryptHoney(secret, password1, password2, honeyType string) (EncryptHoneyResult, error) {
-	if !IsHoneyEligible(honeyType) {
+	if !IsHoneyEligibleVersion(honeyType, HoneyV2) {
 		return EncryptHoneyResult{}, fmt.Errorf(
 			"Honey Mode is not supported for unstructured type %q. Use classic Encrypt for generic / freeform secrets.",
 			honeyType,
@@ -1715,6 +1726,9 @@ func EncryptHoney(secret, password1, password2, honeyType string) (EncryptHoneyR
 
 	rawPayload := buildPayload([]byte(secret))
 	band := BucketedPayloadLength(len(rawPayload))
+	if err := validateHoneyEncryptBand(honeyType, band); err != nil {
+		return EncryptHoneyResult{}, err
+	}
 	controlData := GenerateControlData(band)
 
 	payload := make([]byte, band)
@@ -1766,16 +1780,20 @@ func DecryptHoney(ciphertext, controlData []byte, password1, password2, honeyTyp
 // decryptHoneyWithBranch is the internal honey decrypt that retains branch
 // telemetry. NOT exported from the package surface; tests/telemetry only.
 func decryptHoneyWithBranch(ciphertext, controlData []byte, password1, password2, honeyType string, band int) (decryptHoneyInternalResult, error) {
-	if !IsHoneyEligible(honeyType) {
+	return decryptHoneyVersionWithBranch(ciphertext, controlData, password1, password2, honeyType, band, HoneyV1)
+}
+
+func decryptHoneyVersionWithBranch(ciphertext, controlData []byte, password1, password2, honeyType string, band int, version string) (decryptHoneyInternalResult, error) {
+	if !validHoneyVersion(version) || !honeyBandCompatible(honeyType, band, version) {
+		return decryptHoneyInternalResult{}, errors.New("decrypt failed or malformed input")
+	}
+	if !IsHoneyEligibleVersion(honeyType, version) {
 		return decryptHoneyInternalResult{}, fmt.Errorf("Honey Mode is not supported for unstructured type %q", honeyType)
 	}
 
 	recovered, err := decryptToPayload(ciphertext, password1, password2, controlData, band)
 	if err != nil {
 		return decryptHoneyInternalResult{}, err
-	}
-	if recovered.wellFormed {
-		return decryptHoneyInternalResult{Value: string(recovered.plaintext), Branch: "real"}, nil
 	}
 
 	// Length-oracle fix: band-match the honey fake to the real ciphertext band via
@@ -1793,7 +1811,10 @@ func decryptHoneyWithBranch(ciphertext, controlData []byte, password1, password2
 			}
 		}
 	}
-	fake, err := GenerateHoneyDecoy(honeyType, recovered.payload, recovered.salt, realLengthHint)
+	fake, err := GenerateHoneyDecoyVersion(honeyType, recovered.payload, recovered.salt, realLengthHint, version, band)
+	if recovered.wellFormed {
+		return decryptHoneyInternalResult{Value: string(recovered.plaintext), Branch: "real"}, nil
+	}
 	if err != nil {
 		return decryptHoneyInternalResult{}, err
 	}
